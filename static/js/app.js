@@ -1,10 +1,13 @@
 // app.js - Mood Music の画面の動き
 //
 // ・表情の判定は face-api（ブラウザで動く表情認識ライブラリ）で行い、映像は外に送らない
+// ・判定した気分は「オーラ」（7色の光）として写真の上に描く
 // ・プレイリストの作成はサーバーの /api/playlist に依頼する
 
 const CONFIG = JSON.parse(document.getElementById('config').textContent);
 const MOODS = CONFIG.moods;
+const MOOD_KEYS = Object.keys(MOODS);
+
 // 表情認識ライブラリ（@vladmandic/face-api 1.7.15、MIT ライセンス）はアプリに同梱している
 const FACE_API_URL = '/static/vendor/face-api/face-api.esm.js';
 const MODEL_URL = '/static/vendor/face-api/model/';
@@ -18,6 +21,7 @@ const SMOOTHING = 0.25;   // 判定のぶれを抑える度合い（小さいほ
 const DETECT_INTERVAL = 150;
 
 const $ = (id) => document.getElementById(id);
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const state = {
     tab: 'face',
@@ -28,29 +32,78 @@ const state = {
     genres: new Set(),
     lastPlaylistId: null,
     busy: false,
+    cameraOn: false,
 };
 
-// ---------- 見た目 ----------
+// ---------- オーラ ----------
 
-function setMoodColor(mood) {
-    const color = MOODS[mood]?.color ?? '#1DB954';
-    document.documentElement.style.setProperty('--mood', color);
+function buildAura(container) {
+    for (const key of MOOD_KEYS) {
+        const span = document.createElement('span');
+        span.dataset.mood = key;
+        span.style.setProperty('--c', MOODS[key].color);
+        container.append(span);
+    }
+    if (!reduceMotion) container.classList.add('is-drifting');
 }
 
-function setHint(text) {
-    $('create-hint').textContent = text;
+// weights: { happy: 0.7, sad: 0.1, ... }（無ければ全色をうっすら）
+function paintAura(weights) {
+    for (const span of $('aura').children) {
+        const value = weights ? (weights[span.dataset.mood] ?? 0) : 0.45;
+        span.style.setProperty('--v', value.toFixed(3));
+    }
 }
+
+function currentWeights() {
+    if (state.tab === 'face') return state.scores;
+    if (state.keywordMood) {
+        return Object.fromEntries(MOOD_KEYS.map((k) => [k, k === state.keywordMood ? 1 : 0.1]));
+    }
+    return null;
+}
+
+function currentMood() {
+    return state.tab === 'face' ? state.faceMood : state.keywordMood;
+}
+
+function refreshPhoto() {
+    const mood = currentMood();
+    document.documentElement.style.setProperty('--mood', MOODS[mood]?.color ?? '#2A9D8F');
+    paintAura(currentWeights());
+
+    const faceTab = state.tab === 'face';
+    $('video').hidden = !faceTab || !state.cameraOn;
+    $('camera-placeholder').hidden = !faceTab || state.cameraOn;
+    if (!faceTab) $('camera-status').hidden = true;
+
+    const keywordText = keywordTitle();
+    $('photo-keyword').hidden = faceTab || !keywordText;
+    $('photo-keyword').textContent = keywordText;
+
+    const word = $('mood-now');
+    word.textContent = mood ? MOODS[mood].label
+        : faceTab ? '気分を読み取ると、ここに名前が出ます。' : '気分を選ぶと、ここに名前が出ます。';
+    word.classList.toggle('is-empty', !mood);
+    $('bars').hidden = !faceTab || !state.cameraOn;
+}
+
+// ---------- 作成ボタンの状態 ----------
 
 function updateCreateButton() {
     let ready = false;
+    let hint = '';
     if (state.tab === 'face') {
         ready = Boolean(state.faceMood);
-        setHint(ready ? `「${MOODS[state.faceMood].label}」でプレイリストを作ります。` : 'カメラを起動して、顔を映してください。');
+        hint = ready
+            ? `「${MOODS[state.faceMood].label}」のプレイリストを作ります。`
+            : 'カメラを起動して、顔を映してください。';
     } else {
         ready = state.genres.size > 0 || $('keywords').value.trim() !== '' || Boolean(state.keywordMood);
-        setHint(ready ? '' : 'キーワード・ジャンル・気分のどれかを選んでください。');
+        hint = ready ? '' : 'キーワード・ジャンル・気分のどれかを選んでください。';
     }
     $('create').disabled = !ready || state.busy;
+    $('create-hint').textContent = state.busy ? '' : hint;
 }
 
 // ---------- タブ・選択肢 ----------
@@ -66,7 +119,7 @@ document.querySelectorAll('.tab').forEach((tab) => {
         document.querySelectorAll('.tab-panel').forEach((panel) => {
             panel.hidden = panel.dataset.panel !== state.tab;
         });
-        setMoodColor(state.tab === 'face' ? state.faceMood : state.keywordMood);
+        refreshPhoto();
         updateCreateButton();
     });
 });
@@ -82,13 +135,19 @@ document.querySelectorAll('.segmented button').forEach((button) => {
     });
 });
 
-function makeChip(label, onToggle) {
+function makeChip(label, onToggle, extraClass = '') {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = 'chip';
+    chip.className = `chip ${extraClass}`.trim();
     chip.textContent = label;
+    chip.setAttribute('aria-pressed', 'false');
     chip.addEventListener('click', () => onToggle(chip));
     return chip;
+}
+
+function setPressed(chip, on) {
+    chip.classList.toggle('is-active', on);
+    chip.setAttribute('aria-pressed', String(on));
 }
 
 for (const [value, label] of Object.entries(CONFIG.genres)) {
@@ -98,7 +157,8 @@ for (const [value, label] of Object.entries(CONFIG.genres)) {
         } else if (state.genres.size < 5) {
             state.genres.add(value);
         }
-        chip.classList.toggle('is-active', state.genres.has(value));
+        setPressed(chip, state.genres.has(value));
+        refreshPhoto();
         updateCreateButton();
     }));
 }
@@ -106,16 +166,25 @@ for (const [value, label] of Object.entries(CONFIG.genres)) {
 for (const [value, mood] of Object.entries(MOODS)) {
     const chip = makeChip(mood.label, () => {
         state.keywordMood = state.keywordMood === value ? null : value;
-        document.querySelectorAll('#mood-chips .chip').forEach((c) => c.classList.remove('is-active'));
-        if (state.keywordMood) chip.classList.add('is-active');
-        setMoodColor(state.keywordMood);
+        document.querySelectorAll('#mood-chips .chip').forEach((c) => setPressed(c, false));
+        if (state.keywordMood) setPressed(chip, true);
+        refreshPhoto();
         updateCreateButton();
-    });
+    }, 'chip-mood');
     chip.style.setProperty('--chip-color', mood.color);
     $('mood-chips').append(chip);
 }
 
-$('keywords').addEventListener('input', updateCreateButton);
+$('keywords').addEventListener('input', () => {
+    refreshPhoto();
+    updateCreateButton();
+});
+
+function keywordTitle() {
+    const keywords = $('keywords').value.trim();
+    const genreLabels = [...state.genres].map((g) => CONFIG.genres[g]);
+    return keywords || genreLabels.slice(0, 2).join(' と ') || '';
+}
 
 // ---------- カメラと表情の判定 ----------
 
@@ -141,14 +210,14 @@ function renderBars() {
 
 function showCameraStatus(text) {
     const status = $('camera-status');
-    status.hidden = !text;
+    status.hidden = !text || state.tab !== 'face';
     status.textContent = text ?? '';
 }
 
 async function startCamera() {
     const button = $('camera-start');
     button.disabled = true;
-    button.textContent = '準備中…';
+    button.textContent = '準備しています…';
 
     try {
         const faceapi = await import(FACE_API_URL);
@@ -163,8 +232,8 @@ async function startCamera() {
         const video = $('video');
         video.srcObject = stream;
         await video.play();
-        $('camera-placeholder').hidden = true;
-        renderBars();
+        state.cameraOn = true;
+        refreshPhoto();
         detectLoop(faceapi, video);
     } catch (error) {
         console.error(error);
@@ -172,8 +241,8 @@ async function startCamera() {
         button.textContent = 'もう一度試す';
         const denied = error?.name === 'NotAllowedError';
         showCameraStatus(denied
-            ? 'カメラの使用が許可されませんでした。ブラウザのアドレスバー横のカメラアイコンから許可してください。'
-            : 'カメラか表情認識の準備に失敗しました。インターネット接続を確認して、もう一度お試しください。');
+            ? 'カメラの使用が許可されていません。アドレスバー横のカメラのアイコンから許可してください。'
+            : 'カメラか表情認識の準備に失敗しました。ページを読み込み直して、もう一度お試しください。');
     }
 }
 
@@ -192,13 +261,9 @@ function detectLoop(faceapi, video) {
                 next[mood] = previous + (value - previous) * SMOOTHING;
             }
             state.scores = next;
-            const top = Object.entries(next).sort((a, b) => b[1] - a[1])[0][0];
-            if (top !== state.faceMood) {
-                state.faceMood = top;
-                $('mood-now').textContent = MOODS[top].label;
-                if (state.tab === 'face') setMoodColor(top);
-            }
+            state.faceMood = Object.entries(next).sort((a, b) => b[1] - a[1])[0][0];
             renderBars();
+            if (state.tab === 'face') refreshPhoto();
             updateCreateButton();
         } else {
             showCameraStatus('顔が見つかりません。カメラに顔を向けてください。');
@@ -210,55 +275,58 @@ function detectLoop(faceapi, video) {
 
 $('camera-start').addEventListener('click', startCamera);
 
-// ---------- 表紙画像を作る ----------
+// ---------- 表紙画像を作る（オーラ写真） ----------
 
-function shade(hex, amount) {
-    const n = parseInt(hex.slice(1), 16);
-    const clamp = (v) => Math.max(0, Math.min(255, v));
-    const r = clamp((n >> 16) + amount), g = clamp(((n >> 8) & 255) + amount), b = clamp((n & 255) + amount);
-    return `rgb(${r}, ${g}, ${b})`;
-}
-
-function drawCover(color, title, subtitle) {
+async function drawCover(weights, title) {
     const size = 640;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext('2d');
 
-    const gradient = ctx.createLinearGradient(0, 0, size, size);
-    gradient.addColorStop(0, shade(color, 60));
-    gradient.addColorStop(1, shade(color, -90));
-    ctx.fillStyle = gradient;
+    await document.fonts.load('80px "Dela Gothic One"').catch(() => {});
+
+    ctx.fillStyle = '#1E1C28';
     ctx.fillRect(0, 0, size, size);
 
-    // 波の模様
-    ctx.globalAlpha = 0.18;
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 9; i++) {
-        ctx.beginPath();
-        for (let x = 0; x <= size; x += 8) {
-            const y = 360 + i * 26 + Math.sin(x / 70 + i * 0.7) * (18 + i * 3);
-            x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
+    // 強い感情ほど大きく濃い光にする
+    const entries = MOOD_KEYS.map((k) => [k, weights ? (weights[k] ?? 0) : 0.35]);
+    const spots = [[0.2, 0.22], [0.82, 0.25], [0.18, 0.8], [0.84, 0.82], [0.5, 0.08], [0.5, 0.95], [0.05, 0.5]];
+    ctx.globalCompositeOperation = 'screen';
+    if ('filter' in ctx) ctx.filter = 'blur(30px)';
+    const glow = (color, x, y, radius, strength) => {
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        const alpha = Math.round(Math.min(1, strength) * 255).toString(16).padStart(2, '0');
+        gradient.addColorStop(0, color + alpha);
+        gradient.addColorStop(0.25, color + alpha);
+        gradient.addColorStop(1, color + '00');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, size, size);
+    };
+    entries.forEach(([key, value], i) => {
+        const [x, y] = spots[i];
+        glow(MOODS[key].color, x * size, y * size, size * (0.3 + value * 0.5), 0.08 + value * 0.92);
+    });
+    // いちばん強い気分は、中央にも大きく光らせる
+    const [topKey, topValue] = [...entries].sort((a, b) => b[1] - a[1])[0];
+    if (weights) glow(MOODS[topKey].color, size * 0.55, size * 0.45, size * 0.6, 0.5 + topValue * 0.4);
+    ctx.filter = 'none';
+    ctx.globalCompositeOperation = 'source-over';
 
-    ctx.fillStyle = '#fff';
-    ctx.font = '700 28px "Zen Kaku Gothic New", sans-serif';
-    ctx.fillText('MOOD MUSIC', 48, 80);
-    let fontSize = 96;
-    ctx.font = `900 ${fontSize}px "Zen Kaku Gothic New", sans-serif`;
-    while (ctx.measureText(title).width > size - 96 && fontSize > 36) {
+    // タイトル
+    ctx.fillStyle = '#FBFBFD';
+    ctx.textBaseline = 'alphabetic';
+    let fontSize = 120;
+    const font = (s) => `${s}px "Dela Gothic One", sans-serif`;
+    ctx.font = font(fontSize);
+    while (ctx.measureText(title).width > size - 96 && fontSize > 40) {
         fontSize -= 4;
-        ctx.font = `900 ${fontSize}px "Zen Kaku Gothic New", sans-serif`;
+        ctx.font = font(fontSize);
     }
-    ctx.fillText(title, 48, 250);
-    ctx.font = '500 28px "Zen Kaku Gothic New", sans-serif';
-    ctx.fillText(subtitle, 48, 300);
+    ctx.fillText(title, 48, size - 64);
+    ctx.font = '28px "Dela Gothic One", sans-serif';
+    ctx.fillText('Mood Music', 48, 76);
 
-    return canvas.toDataURL('image/jpeg', 0.85);
+    return canvas.toDataURL('image/jpeg', 0.88);
 }
 
 // ---------- プレイリストを作る ----------
@@ -296,10 +364,10 @@ function setPlayerTrack(url) {
     if (id) $('player').src = `https://open.spotify.com/embed/track/${id}?utm_source=generator&theme=0`;
 }
 
-function renderResult(data, coverDataUrl, kindLabel) {
+function renderResult(data, coverDataUrl, caption) {
     $('result-cover').src = coverDataUrl;
-    $('result-kind').textContent = kindLabel;
-    $('result-title').textContent = data.playlist.name.replace(/^Mood Music｜/, '');
+    $('result-kind').textContent = caption;
+    $('result-title').textContent = data.playlist.name.replace(/^Mood Music｜/, '').replace(/｜[^｜]*$/, '');
     $('result-open').href = data.playlist.url;
     $('play-message').textContent = '';
 
@@ -310,19 +378,21 @@ function renderResult(data, coverDataUrl, kindLabel) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'track';
+        const art = document.createElement(track.image ? 'img' : 'span');
         if (track.image) {
-            const img = document.createElement('img');
-            img.src = track.image;
-            img.alt = '';
-            button.append(img);
+            art.src = track.image;
+            art.alt = '';
+        } else {
+            art.className = 'noimg';
         }
         const text = document.createElement('span');
+        text.className = 'track-text';
         const name = document.createElement('strong');
         name.textContent = track.name;
         const artist = document.createElement('small');
         artist.textContent = track.artists;
         text.append(name, artist);
-        button.append(text);
+        button.append(art, text);
         button.addEventListener('click', () => {
             setPlayerTrack(track.url);
             list.querySelectorAll('.track').forEach((b) => b.classList.remove('is-playing'));
@@ -341,37 +411,39 @@ $('create').addEventListener('click', async () => {
     state.busy = true;
     updateCreateButton();
     showResultState('result-loading');
+    $('result').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
 
     const today = new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' });
+    const directionLabel = state.direction === 'lift' ? '切り替える' : '寄り添う';
     const common = {
         direction: state.direction,
         count: Number($('count').value),
         include_top: $('include-top').checked,
     };
-    let body, coverTitle, kindLabel, color;
+    let body, coverTitle, caption;
+    const weights = currentWeights();
 
     if (state.tab === 'face') {
         const mood = state.faceMood;
-        color = MOODS[mood].color;
         coverTitle = MOODS[mood].label;
-        kindLabel = `表情から ・ ${state.direction === 'lift' ? '気分を切り替える' : '気分に寄り添う'}`;
+        caption = `${today}、表情から（${directionLabel}）`;
         body = { ...common, mode: 'face', mood };
     } else {
-        const keywords = $('keywords').value.trim();
-        const genreLabels = [...state.genres].map((g) => CONFIG.genres[g]);
-        color = MOODS[state.keywordMood]?.color ?? '#1DB954';
-        coverTitle = keywords || genreLabels[0] || MOODS[state.keywordMood]?.label || 'Mix';
-        kindLabel = 'キーワード・ジャンルから';
-        body = { ...common, mode: 'keyword', keywords, genres: [...state.genres], mood: state.keywordMood };
+        coverTitle = keywordTitle() || MOODS[state.keywordMood]?.label || 'Mix';
+        caption = `${today}、キーワード・ジャンルから`;
+        body = {
+            ...common, mode: 'keyword', keywords: $('keywords').value.trim(),
+            genres: [...state.genres], mood: state.keywordMood,
+        };
     }
 
-    const cover = drawCover(color, coverTitle, today);
+    const cover = await drawCover(weights, coverTitle);
     body.cover = cover.split(',')[1];
 
     try {
         const data = await postJSON('/api/playlist', body);
         state.lastPlaylistId = data.playlist.id;
-        renderResult(data, cover, kindLabel);
+        renderResult(data, cover, caption);
         loadRecent();
     } catch (error) {
         showResultState(state.lastPlaylistId ? 'result-body' : 'result-empty');
@@ -394,22 +466,22 @@ $('result-play').addEventListener('click', async () => {
 // ---------- 最近作ったプレイリスト ----------
 
 async function loadRecent() {
+    const row = $('recent');
     try {
         const response = await fetch('/api/recent');
-        if (!response.ok) return;
+        if (!response.ok) throw new Error();
         const { playlists } = await response.json();
-        const grid = $('recent');
-        grid.replaceChildren();
+        row.replaceChildren();
         if (!playlists.length) {
             const p = document.createElement('p');
             p.className = 'hint';
-            p.textContent = 'まだありません。';
-            grid.append(p);
+            p.textContent = '最初の1枚を作ると、ここに並びます。';
+            row.append(p);
             return;
         }
         for (const item of playlists) {
             const a = document.createElement('a');
-            a.className = 'recent-item';
+            a.className = 'recent-item print';
             a.href = item.url;
             a.target = '_blank';
             a.rel = 'noopener';
@@ -423,15 +495,20 @@ async function loadRecent() {
                 img.className = 'recent-placeholder';
             }
             const name = document.createElement('span');
-            name.textContent = item.name.replace(/^Mood Music｜/, '');
+            name.textContent = item.name.replace(/^Mood Music｜/, '').replace(/｜/g, ' ');
             a.append(img, name);
-            grid.append(a);
+            row.append(a);
         }
-    } catch (error) {
-        console.error(error);
+    } catch {
+        row.replaceChildren();
+        const p = document.createElement('p');
+        p.className = 'hint';
+        p.textContent = '一覧を読み込めませんでした。';
+        row.append(p);
     }
 }
 
-setMoodColor(null);
+buildAura($('aura'));
+refreshPhoto();
 updateCreateButton();
 loadRecent();

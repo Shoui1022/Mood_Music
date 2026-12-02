@@ -13,3 +13,6 @@ venv/
 
 # 整理前の古いファイル
 _to_delete/
+
+# Claude との作業で作られたファイル
+Claude outputs/

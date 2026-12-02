@@ -1,12 +1,19 @@
 {% extends 'base.html' %}
 {% block title %}Mood Music{% endblock %}
+{% block body_class %}page-login{% endblock %}
 {% block body %}
 <main class="hero">
-    <p class="eyebrow">MOOD MUSIC</p>
-    <h1>今の気分を、<br>そのままプレイリストに。</h1>
-    <p class="lead">カメラで表情を読み取るか、キーワードとジャンルを選ぶだけ。<br>Spotify にあなただけのプレイリストを作ります。</p>
-    {% if message %}<p class="alert">{{ message }}</p>{% endif %}
-    <a href="{{ auth_url }}" class="btn btn-primary btn-large">Spotify でログイン</a>
-    <p class="fineprint">表情の判定はブラウザの中だけで行い、顔の映像はどこにも送信しません。</p>
+    <div class="hero-aura aura is-drifting" aria-hidden="true">
+        <span style="--c:#FFB703"></span><span style="--c:#4361EE"></span><span style="--c:#F72585"></span>
+        <span style="--c:#2A9D8F"></span><span style="--c:#7B2CBF"></span>
+    </div>
+    <div class="hero-text">
+        <p class="wordmark">Mood Music</p>
+        <h1>今の気分を、<br>そのまま<br>プレイリストに。</h1>
+        <p class="lead">カメラに映った表情から気分を読み取って、Spotify にあなたのためのプレイリストを作ります。キーワードやジャンルから作ることもできます。</p>
+        {% if message %}<p class="alert">{{ message }}</p>{% endif %}
+        <a href="{{ auth_url }}" class="btn btn-ink btn-large">Spotify でログイン</a>
+        <p class="fineprint">表情の読み取りはブラウザの中だけで行います。顔の映像はどこにも送りません。</p>
+    </div>
 </main>
 {% endblock %}

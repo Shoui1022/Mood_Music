@@ -1,234 +1,382 @@
-/* ===== Mood Music の見た目 =====
-   --mood（今の気分の色）を JavaScript が書き換え、画面全体の色が気分に合わせて変わる */
+/* =====================================================================
+   Mood Music — 見た目
+   コンセプト：オーラ写真。読み取った気分が「色の光」として写真に写る。
+   鮮やかな色はオーラだけに使い、それ以外は霧の色と墨の色で静かにまとめる。
+   ===================================================================== */
 
 :root {
-    --mood: #1DB954;
-    --bg: #0e0f13;
-    --panel: rgba(255, 255, 255, 0.06);
-    --panel-border: rgba(255, 255, 255, 0.1);
-    --text: #f4f4f6;
-    --muted: #a3a6b4;
-    --radius: 18px;
-    color-scheme: dark;
+    --fog: #E9E7EF;        /* 背景 */
+    --paper: #FBFBFD;      /* 写真のフチ */
+    --ink: #1E1C28;        /* 文字・ボタン */
+    --graphite: #6B6878;   /* 補助の文字 */
+    --line: #D3D0DC;       /* 区切り線 */
+    --danger: #B3261E;
+
+    --display: 'Dela Gothic One', 'Hiragino Sans', sans-serif;
+    --body: 'Zen Kaku Gothic New', 'Hiragino Sans', sans-serif;
+
+    /* 文字の大きさ（1.25倍ずつ） */
+    --step--1: 0.8rem;
+    --step-0: 1rem;
+    --step-1: 1.25rem;
+    --step-2: 1.563rem;
+    --step-3: 1.953rem;
+
+    --print-shadow: 0 1px 2px rgba(30, 28, 40, 0.08), 0 22px 40px -20px rgba(30, 28, 40, 0.45);
 }
 
 * { box-sizing: border-box; }
-
-/* hidden 属性を付けた要素は、ほかの指定より優先して隠す */
 [hidden] { display: none !important; }
 
 body {
     margin: 0;
     min-height: 100vh;
-    font-family: 'Zen Kaku Gothic New', 'Hiragino Sans', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.7;
+    background: var(--fog);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: var(--step-0);
+    line-height: 1.75;
 }
 
-/* 気分の色がふんわり広がる背景 */
-.backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    background:
-        radial-gradient(60vw 60vw at 15% 10%, color-mix(in srgb, var(--mood) 35%, transparent), transparent 70%),
-        radial-gradient(50vw 50vw at 90% 90%, color-mix(in srgb, var(--mood) 20%, transparent), transparent 70%);
-    transition: background 1.2s ease;
-}
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
-.sr-only {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
-}
+h1, h2, p { margin: 0; }
 
-/* ---------- ボタン ---------- */
+/* ---------- ボタン・リンク ---------- */
 .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    border: 0;
     border-radius: 999px;
-    padding: 12px 22px;
+    padding: 0.7em 1.5em;
     font: inherit;
     font-weight: 700;
     text-decoration: none;
     cursor: pointer;
-    transition: transform 0.15s ease, background 0.3s ease, opacity 0.2s;
+    border: 1.5px solid transparent;
+    transition: background-color 0.2s, color 0.2s, opacity 0.2s;
 }
-.btn:hover:not(:disabled) { transform: translateY(-1px); }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.btn-primary { background: var(--mood); color: #0b0b0e; }
-.btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--panel-border); }
-.btn-small { padding: 7px 16px; font-size: 14px; }
-.btn-large { padding: 16px 32px; font-size: 18px; }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-ink { background: var(--ink); color: var(--paper); }
+.btn-ink:hover:not(:disabled) { background: #36334a; }
+.btn-outline { background: transparent; color: var(--ink); border-color: var(--ink); }
+.btn-outline:hover { background: rgba(30, 28, 40, 0.06); }
+.btn-light { background: var(--paper); color: var(--ink); }
+.btn-large { padding: 0.9em 2em; font-size: var(--step-1); }
 .btn-block { width: 100%; }
+.link { color: var(--ink); text-underline-offset: 4px; }
 
-/* ---------- ログイン画面 ---------- */
-.hero {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 48px 24px;
-}
-.hero h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.25; margin: 8px 0 16px; font-weight: 900; }
-.lead { color: var(--muted); font-size: 18px; margin: 0 0 32px; }
-.fineprint { color: var(--muted); font-size: 13px; margin-top: 20px; }
-.eyebrow { letter-spacing: 0.2em; font-size: 13px; color: var(--mood); font-weight: 700; margin: 0; }
-
-/* ---------- メイン画面 ---------- */
-.topbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 18px 28px;
-}
-.logo { font-weight: 900; font-size: 22px; color: var(--text); text-decoration: none; }
-.account { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 14px; }
-
-.layout {
-    display: grid;
-    grid-template-columns: minmax(320px, 440px) 1fr;
-    gap: 24px;
-    padding: 0 28px 40px;
-    max-width: 1280px;
-    margin: 0 auto;
-}
-.recent { grid-column: 1 / -1; }
-@media (max-width: 900px) {
-    .layout { grid-template-columns: 1fr; padding: 0 16px 32px; }
+.wordmark {
+    font-family: var(--display);
+    font-size: var(--step-1);
+    color: var(--ink);
+    text-decoration: none;
+    letter-spacing: 0.02em;
 }
 
-.panel {
-    background: var(--panel);
-    border: 1px solid var(--panel-border);
-    border-radius: var(--radius);
-    padding: 22px;
-    backdrop-filter: blur(12px);
+.alert {
+    border-left: 3px solid var(--danger);
+    background: rgba(179, 38, 30, 0.07);
+    padding: 0.7em 1em;
+    font-size: 0.9rem;
 }
-.panel h2 { margin: 0 0 14px; font-size: 18px; }
+.hint { color: var(--graphite); font-size: 0.85rem; min-height: 1.5em; margin-top: 0.6rem; }
 
-/* タブ */
-.tabs { display: flex; gap: 6px; background: rgba(0,0,0,0.25); padding: 5px; border-radius: 999px; margin-bottom: 18px; }
-.tab {
-    flex: 1; border: 0; background: transparent; color: var(--muted);
-    padding: 9px 10px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+/* =====================================================================
+   オーラ（このデザインの主役）
+   7つの光の玉を、感情の強さ（--v：0〜1）に応じて濃くする
+   ===================================================================== */
+.aura { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.aura span {
+    position: absolute;
+    width: calc(50% + var(--v, 0.45) * 55%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--c) 0%, var(--c) 18%, transparent 64%);
+    opacity: calc(0.05 + var(--v, 0.45) * 0.95);
+    mix-blend-mode: screen;
+    filter: blur(26px);
+    transition: opacity 0.6s ease, width 0.6s ease;
 }
-.tab.is-active { background: var(--text); color: #0b0b0e; }
+/* 顔のまわりを囲むように配置する */
+.aura span:nth-child(1) { left: -25%; top: -25%; }
+.aura span:nth-child(2) { right: -25%; top: -20%; }
+.aura span:nth-child(3) { left: -30%; bottom: -30%; }
+.aura span:nth-child(4) { right: -30%; bottom: -25%; }
+.aura span:nth-child(5) { left: 12%; top: -45%; }
+.aura span:nth-child(6) { left: 12%; bottom: -50%; }
+.aura span:nth-child(7) { left: -45%; top: 12%; }
 
-/* カメラ */
-.camera {
+.aura.is-drifting span { animation: drift 14s ease-in-out infinite alternate; }
+.aura.is-drifting span:nth-child(2n) { animation-duration: 18s; animation-direction: alternate-reverse; }
+@keyframes drift {
+    from { transform: translate(0, 0) scale(1); }
+    to   { transform: translate(6%, 4%) scale(1.12); }
+}
+
+/* =====================================================================
+   インスタント写真
+   ===================================================================== */
+.print {
+    background: var(--paper);
+    padding: 14px 14px 0;
+    border-radius: 3px;
+    box-shadow: var(--print-shadow);
+}
+.print-photo {
     position: relative;
     aspect-ratio: 4 / 3;
-    border-radius: 14px;
+    background: var(--ink);
     overflow: hidden;
-    background: #000;
-    outline: 2px solid color-mix(in srgb, var(--mood) 60%, transparent);
-    transition: outline-color 0.8s ease;
 }
-.camera video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-.camera-placeholder {
-    position: absolute; inset: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center;
-    color: var(--muted); background: #121318;
+.print-photo video {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
 }
-.camera-status {
-    position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0;
-    background: rgba(0,0,0,0.65); padding: 8px 12px; border-radius: 10px; font-size: 13px;
+.photo-message {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1rem; padding: 2rem; text-align: center;
+    color: var(--paper);
+}
+.photo-message p { max-width: 22em; font-size: 0.95rem; }
+.photo-keyword {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 2rem; text-align: center;
+    font-family: var(--display);
+    font-size: clamp(1.8rem, 4.5vw, 3.2rem);
+    line-height: 1.3;
+    color: var(--paper);
+    text-shadow: 0 2px 24px rgba(30, 28, 40, 0.5);
+    word-break: break-word;
+}
+.photo-status {
+    position: absolute; left: 12px; right: 12px; bottom: 12px;
+    background: rgba(30, 28, 40, 0.72); color: var(--paper);
+    padding: 0.5em 0.9em; border-radius: 6px; font-size: 0.85rem;
 }
 
-.mood-now { display: flex; align-items: baseline; justify-content: space-between; margin: 16px 0 8px; }
-.mood-now-label { color: var(--muted); font-size: 14px; }
-.mood-now-value { font-size: 34px; font-weight: 900; color: var(--mood); transition: color 0.6s; }
+.print-caption {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 1.5rem;
+    align-items: center;
+    padding: 1.1rem 0.4rem 1.3rem;
+}
+.mood-word {
+    font-family: var(--display);
+    font-size: clamp(3rem, 6.5vw, 5.2rem);
+    line-height: 1;
+    min-width: 2.2em;
+}
+.mood-word.is-empty {
+    font-family: var(--body);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: var(--graphite);
+    max-width: 12em;
+}
 
-/* 感情の強さのグラフ */
-.bars { list-style: none; padding: 0; margin: 0 0 8px; }
-.bars li { display: grid; grid-template-columns: 3.5em 1fr 3em; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
-.bars li.is-top { color: var(--text); font-weight: 700; }
-.bar { height: 8px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; }
-.bar > span { display: block; height: 100%; width: 0; background: var(--bar-color); border-radius: 99px; transition: width 0.25s ease; }
+/* 感情の強さ */
+.bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
+.bars li {
+    display: grid;
+    grid-template-columns: 3.2em 1fr 2.6em;
+    gap: 0.6rem;
+    align-items: center;
+    font-size: var(--step--1);
+    color: var(--graphite);
+}
+.bars li.is-top { color: var(--ink); font-weight: 700; }
+.bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: var(--bar-color); transition: width 0.3s ease; }
 .bar-value { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* 入力欄・チップ */
-.field { display: block; margin-bottom: 18px; }
-.field-label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+/* =====================================================================
+   ページの骨組み
+   ===================================================================== */
+.topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 1.4rem clamp(1rem, 4vw, 3rem);
+}
+.account { display: flex; gap: 1.2rem; align-items: center; font-size: 0.9rem; color: var(--graphite); }
+
+.stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+    gap: clamp(2rem, 4vw, 4rem);
+    padding: 0.5rem clamp(1rem, 4vw, 3rem) 4rem;
+    max-width: 1320px;
+    margin: 0 auto;
+    align-items: start;
+}
+.result, .recent { grid-column: 1 / -1; }
+
+/* ---------- 操作パネル（カードにせず、線で区切るだけ） ---------- */
+.controls { display: grid; gap: 1.4rem; padding-top: 0.4rem; }
+.controls-title { font-family: var(--display); font-size: var(--step-2); font-weight: 400; line-height: 1.3; }
+
+.tabs { display: flex; gap: 1.6rem; border-bottom: 1px solid var(--line); }
+.tab {
+    background: none; border: 0; padding: 0.4rem 0 0.7rem; margin-bottom: -1px;
+    font: inherit; font-weight: 700; color: var(--graphite); cursor: pointer;
+    border-bottom: 3px solid transparent;
+}
+.tab.is-active { color: var(--ink); border-bottom-color: var(--ink); }
+.panel-note { color: var(--graphite); font-size: 0.92rem; max-width: 34em; }
+.tab-panel { display: grid; gap: 1.3rem; }
+
+.field { display: grid; gap: 0.5rem; }
+.field-label { font-weight: 700; font-size: 0.9rem; }
+.field-label small { font-weight: 400; color: var(--graphite); margin-left: 0.4em; font-size: 0.85em; }
 input[type="text"], select {
-    width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--panel-border);
-    background: rgba(0,0,0,0.3); color: var(--text); font: inherit;
+    font: inherit; color: var(--ink);
+    background: var(--paper);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    padding: 0.7em 0.9em;
 }
-select { width: auto; padding: 6px 10px; margin-left: 6px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+input[type="text"]:focus, select:focus { border-color: var(--ink); outline: none; }
+select { padding: 0.35em 0.6em; margin-left: 0.5em; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .chip {
-    --chip-color: var(--mood);
-    border: 1px solid var(--panel-border); background: transparent; color: var(--text);
-    padding: 6px 14px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer;
-    transition: all 0.2s ease;
+    font: inherit; font-size: 0.85rem;
+    background: transparent; color: var(--ink);
+    border: 1.5px solid var(--line); border-radius: 999px;
+    padding: 0.25em 0.9em; cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
-.chip:hover { border-color: var(--chip-color); }
-.chip.is-active { background: var(--chip-color); border-color: var(--chip-color); color: #0b0b0e; font-weight: 700; }
+.chip:hover { border-color: var(--ink); }
+.chip.is-active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.chip-mood { display: inline-flex; align-items: center; gap: 0.45em; }
+.chip-mood::before { content: ''; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--chip-color); }
+.chip-mood.is-active { background: var(--chip-color); border-color: var(--chip-color); color: var(--ink); font-weight: 700; }
+.chip-mood.is-active::before { background: var(--ink); }
 
-/* 共通の設定 */
-.options { margin: 18px 0; display: grid; gap: 14px; }
-.segmented { display: flex; border: 1px solid var(--panel-border); border-radius: 12px; overflow: hidden; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid var(--ink); border-radius: 999px; overflow: hidden; }
 .segmented button {
-    flex: 1; border: 0; background: transparent; color: var(--muted);
-    padding: 10px; font: inherit; font-size: 14px; cursor: pointer;
+    font: inherit; font-weight: 700; background: transparent; color: var(--ink);
+    border: 0; padding: 0.55em; cursor: pointer;
 }
-.segmented button.is-active { background: color-mix(in srgb, var(--mood) 25%, transparent); color: var(--text); font-weight: 700; }
-.option-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--muted); }
-.check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
-.check input { accent-color: var(--mood); }
+.segmented button.is-active { background: var(--ink); color: var(--paper); }
 
-.hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; min-height: 1.4em; }
-.alert { background: rgba(230, 57, 70, 0.15); border: 1px solid rgba(230, 57, 70, 0.5); padding: 10px 14px; border-radius: 12px; font-size: 14px; }
+.option-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.8rem; font-size: 0.92rem; }
+.check { display: inline-flex; align-items: center; gap: 0.5em; cursor: pointer; }
+.check input { accent-color: var(--ink); width: 1.1em; height: 1.1em; }
 
 /* ---------- 結果 ---------- */
-.result { min-height: 420px; }
-.empty { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: var(--muted); padding: 40px 0; }
-.empty-title { font-size: 20px; font-weight: 700; color: var(--text); margin: 0; }
-.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 0; color: var(--muted); }
-.spinner {
-    width: 48px; height: 48px; border-radius: 50%;
-    border: 4px solid rgba(255,255,255,0.1); border-top-color: var(--mood);
-    animation: spin 0.9s linear infinite;
+.result { border-top: 1px solid var(--line); padding-top: 2.5rem; }
+.result-empty p { color: var(--graphite); }
+
+.result-loading { display: flex; align-items: center; gap: 1.5rem; }
+/* 現像中の写真：墨色から気分の色がにじみ出てくる */
+.developing {
+    width: 96px; aspect-ratio: 1;
+    background: var(--ink);
+    border: 8px solid var(--paper);
+    box-shadow: var(--print-shadow);
+    position: relative; overflow: hidden;
 }
-@keyframes spin { to { transform: rotate(360deg); } }
+.developing::after {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(circle at 30% 30%, var(--mood, #2A9D8F), transparent 70%);
+    animation: develop 1.6s ease-in-out infinite alternate;
+}
+@keyframes develop { from { opacity: 0.1; } to { opacity: 0.9; } }
 
-.result-head { display: flex; gap: 20px; align-items: center; margin-bottom: 18px; }
-.result-head img { width: 140px; height: 140px; border-radius: 12px; object-fit: cover; box-shadow: 0 12px 30px rgba(0,0,0,0.4); flex-shrink: 0; }
-.result-head h2 { font-size: 26px; margin: 4px 0 12px; line-height: 1.3; word-break: break-word; }
-.result-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.result-body {
+    display: grid;
+    grid-template-columns: minmax(220px, 340px) minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 4rem);
+    align-items: start;
+}
+.print-cover { margin: 0; transform: rotate(-2deg); padding-bottom: 0; }
+.print-cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.print-cover figcaption { padding: 0.9rem 0.3rem 1.1rem; font-size: 0.85rem; color: var(--graphite); }
 
-#player { width: 100%; height: 152px; border: 0; border-radius: 12px; margin-bottom: 12px; }
+.liner { display: grid; gap: 1rem; min-width: 0; }
+.result-title { font-family: var(--display); font-weight: 400; font-size: var(--step-3); line-height: 1.3; word-break: break-word; }
+.result-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+#player { width: 100%; height: 152px; border: 0; border-radius: 10px; background: var(--line); }
 
-.tracks { list-style: none; padding: 0; margin: 0; max-height: 380px; overflow-y: auto; }
+/* 曲目（並び順に意味があるので番号を付ける） */
+.tracks { list-style: none; padding: 0; margin: 0; counter-reset: track; border-top: 1px solid var(--line); }
+.tracks li { counter-increment: track; border-bottom: 1px solid var(--line); }
 .track {
-    width: 100%; display: flex; gap: 12px; align-items: center; text-align: left;
-    background: transparent; border: 0; color: var(--text); padding: 8px; border-radius: 10px; cursor: pointer; font: inherit;
+    width: 100%; display: grid; grid-template-columns: 2.2em 44px minmax(0, 1fr); gap: 0.9rem; align-items: center;
+    background: none; border: 0; padding: 0.55rem 0.2rem; text-align: left; cursor: pointer; font: inherit; color: var(--ink);
 }
-.track:hover { background: rgba(255,255,255,0.06); }
-.track.is-playing { background: color-mix(in srgb, var(--mood) 18%, transparent); }
-.track img { width: 44px; height: 44px; border-radius: 6px; flex-shrink: 0; }
-.track span { display: flex; flex-direction: column; min-width: 0; }
-.track strong, .track small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.track small { color: var(--muted); }
+.track::before { content: counter(track, decimal-leading-zero); color: var(--graphite); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+.track:hover { background: rgba(30, 28, 40, 0.04); }
+.track.is-playing { background: var(--paper); }
+.track.is-playing::before { content: '▶'; color: var(--ink); }
+.track img, .track .noimg { width: 44px; height: 44px; border-radius: 3px; object-fit: cover; background: var(--line); }
+.track-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.45; }
+.track-text strong, .track-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-text small { color: var(--graphite); }
 
-/* ---------- 最近作ったプレイリスト ---------- */
-.recent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
-.recent-item { color: var(--text); text-decoration: none; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
-.recent-item img, .recent-placeholder { width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: rgba(255,255,255,0.08); transition: transform 0.2s; }
-.recent-item:hover img { transform: scale(1.03); }
-.recent-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ---------- 最近作ったプレイリスト：机に並べた写真 ---------- */
+.section-title { font-family: var(--display); font-weight: 400; font-size: var(--step-1); margin-bottom: 1.6rem; }
+.recent { border-top: 1px solid var(--line); padding-top: 2.5rem; }
+.recent-row { display: flex; flex-wrap: wrap; gap: 1.8rem; }
+.recent-item {
+    width: 160px; padding: 9px 9px 0; text-decoration: none; color: var(--ink);
+    transition: transform 0.25s ease;
+}
+.recent-item:nth-child(odd) { transform: rotate(-1.8deg); }
+.recent-item:nth-child(even) { transform: rotate(1.4deg); }
+.recent-item:hover, .recent-item:focus-visible { transform: rotate(0) translateY(-4px); }
+.recent-item img, .recent-placeholder { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--ink); }
+.recent-item span { display: block; padding: 0.55rem 0.1rem 0.7rem; font-size: 0.78rem; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.recent-placeholder { display: block; background: linear-gradient(135deg, color-mix(in srgb, var(--mood) 50%, #222), #111); }
+/* =====================================================================
+   ログイン画面
+   ===================================================================== */
+.hero {
+    position: relative;
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    padding: 3rem clamp(1.2rem, 6vw, 6rem);
+    overflow: hidden;
+}
+.hero-text { display: grid; gap: 1.6rem; justify-items: start; max-width: 40rem; position: relative; }
+.hero h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.4rem, 5vw, 4.2rem); line-height: 1.25; }
+.lead { color: var(--graphite); font-size: var(--step-1); line-height: 1.8; }
+.fineprint { color: var(--graphite); font-size: 0.85rem; }
+.hero-aura {
+    position: absolute;
+    inset: auto;
+    right: -12vw; top: 50%;
+    width: min(64vw, 820px); aspect-ratio: 1;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background: var(--ink);
+}
+.hero-aura span { --v: 0.75; filter: blur(40px); }
 
-@media (max-width: 600px) {
-    .topbar { padding: 14px 16px; }
-    .logo { white-space: nowrap; font-size: 19px; }
-    .account span { display: none; }
-    .result-head { flex-direction: column; align-items: flex-start; }
+/* =====================================================================
+   画面幅・動きの配慮
+   ===================================================================== */
+@media (max-width: 960px) {
+    .stage { grid-template-columns: 1fr; }
+    .result-body { grid-template-columns: 1fr; }
+    .print-cover { max-width: 300px; }
+    .hero { grid-template-columns: 1fr; }
+    .hero-aura { right: -45vw; top: 4%; width: 110vw; transform: none; opacity: 0.9; }
+    .hero-text { padding-top: 40vh; }
+}
+@media (max-width: 560px) {
+    .account-name { display: none; }
+    .print-caption { grid-template-columns: 1fr; gap: 0.8rem; }
+    .recent-item { width: calc(50% - 0.9rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .aura.is-drifting span, .developing::after { animation: none; }
+    .recent-item, .recent-item:nth-child(odd), .recent-item:nth-child(even) { transition: none; }
 }
