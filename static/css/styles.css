@@ -1,16 +1,18 @@
 /* =====================================================================
    Mood Music — 見た目
-   コンセプト：オーラ写真。読み取った気分が「色の光」として写真に写る。
-   鮮やかな色はオーラだけに使い、それ以外は霧の色と墨の色で静かにまとめる。
+   構成：インスタント写真に気分を写す。
+   色：Spotify に合わせた黒の背景と緑のアクセント。
    ===================================================================== */
 
 :root {
-    --fog: #E9E7EF;        /* 背景 */
-    --paper: #FBFBFD;      /* 写真のフチ */
-    --ink: #1E1C28;        /* 文字・ボタン */
-    --graphite: #6B6878;   /* 補助の文字 */
-    --line: #D3D0DC;       /* 区切り線 */
-    --danger: #B3261E;
+    --bg: #121212;          /* 背景 */
+    --surface: #1C1C1C;     /* 写真のフチ・入力欄 */
+    --surface-2: #2A2A2A;   /* 区切り線・控えめな面 */
+    --text: #FFFFFF;
+    --muted: #B3B3B3;       /* 補助の文字 */
+    --green: #1DB954;       /* Spotify の緑 */
+    --green-hover: #1ED760;
+    --danger: #F15E6C;
 
     --display: 'Dela Gothic One', 'Hiragino Sans', sans-serif;
     --body: 'Zen Kaku Gothic New', 'Hiragino Sans', sans-serif;
@@ -22,7 +24,8 @@
     --step-2: 1.563rem;
     --step-3: 1.953rem;
 
-    --print-shadow: 0 1px 2px rgba(30, 28, 40, 0.08), 0 22px 40px -20px rgba(30, 28, 40, 0.45);
+    --print-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 44px -18px rgba(0, 0, 0, 0.8);
+    color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -31,14 +34,14 @@
 body {
     margin: 0;
     min-height: 100vh;
-    background: var(--fog);
-    color: var(--ink);
+    background: var(--bg);
+    color: var(--text);
     font-family: var(--body);
     font-size: var(--step-0);
     line-height: 1.75;
 }
 
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 
 h1, h2, p { margin: 0; }
 
@@ -54,37 +57,38 @@ h1, h2, p { margin: 0; }
     text-decoration: none;
     cursor: pointer;
     border: 1.5px solid transparent;
-    transition: background-color 0.2s, color 0.2s, opacity 0.2s;
+    transition: background-color 0.2s, color 0.2s, opacity 0.2s, transform 0.15s;
 }
+.btn:hover:not(:disabled) { transform: scale(1.03); }
 .btn:disabled { opacity: 0.35; cursor: not-allowed; }
-.btn-ink { background: var(--ink); color: var(--paper); }
-.btn-ink:hover:not(:disabled) { background: #36334a; }
-.btn-outline { background: transparent; color: var(--ink); border-color: var(--ink); }
-.btn-outline:hover { background: rgba(30, 28, 40, 0.06); }
-.btn-light { background: var(--paper); color: var(--ink); }
+.btn-ink { background: var(--green); color: #000; }
+.btn-ink:hover:not(:disabled) { background: var(--green-hover); }
+.btn-outline { background: transparent; color: var(--text); border-color: #727272; }
+.btn-outline:hover { border-color: var(--text); }
+.btn-light { background: var(--text); color: #000; }
 .btn-large { padding: 0.9em 2em; font-size: var(--step-1); }
 .btn-block { width: 100%; }
-.link { color: var(--ink); text-underline-offset: 4px; }
+.link { color: var(--muted); text-underline-offset: 4px; }
+.link:hover { color: var(--text); }
 
 .wordmark {
     font-family: var(--display);
     font-size: var(--step-1);
-    color: var(--ink);
+    color: var(--text);
     text-decoration: none;
     letter-spacing: 0.02em;
 }
 
 .alert {
     border-left: 3px solid var(--danger);
-    background: rgba(179, 38, 30, 0.07);
+    background: rgba(241, 94, 108, 0.1);
     padding: 0.7em 1em;
     font-size: 0.9rem;
 }
-.hint { color: var(--graphite); font-size: 0.85rem; min-height: 1.5em; margin-top: 0.6rem; }
+.hint { color: var(--muted); font-size: 0.85rem; min-height: 1.5em; margin-top: 0.6rem; }
 
 /* =====================================================================
-   オーラ（このデザインの主役）
-   7つの光の玉を、感情の強さ（--v：0〜1）に応じて濃くする
+   オーラ（ログイン画面の光の玉）
    ===================================================================== */
 .aura { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .aura span {
@@ -96,17 +100,12 @@ h1, h2, p { margin: 0; }
     opacity: calc(0.05 + var(--v, 0.45) * 0.95);
     mix-blend-mode: screen;
     filter: blur(26px);
-    transition: opacity 0.6s ease, width 0.6s ease;
 }
-/* 顔のまわりを囲むように配置する */
 .aura span:nth-child(1) { left: -25%; top: -25%; }
 .aura span:nth-child(2) { right: -25%; top: -20%; }
 .aura span:nth-child(3) { left: -30%; bottom: -30%; }
 .aura span:nth-child(4) { right: -30%; bottom: -25%; }
 .aura span:nth-child(5) { left: 12%; top: -45%; }
-.aura span:nth-child(6) { left: 12%; bottom: -50%; }
-.aura span:nth-child(7) { left: -45%; top: 12%; }
-
 .aura.is-drifting span { animation: drift 14s ease-in-out infinite alternate; }
 .aura.is-drifting span:nth-child(2n) { animation-duration: 18s; animation-direction: alternate-reverse; }
 @keyframes drift {
@@ -118,15 +117,19 @@ h1, h2, p { margin: 0; }
    インスタント写真
    ===================================================================== */
 .print {
-    background: var(--paper);
+    background: var(--surface);
     padding: 14px 14px 0;
-    border-radius: 3px;
+    border-radius: 4px;
     box-shadow: var(--print-shadow);
 }
 .print-photo {
     position: relative;
     aspect-ratio: 4 / 3;
-    background: var(--ink);
+    /* カメラを起動する前・キーワードのときは、緑がうっすら差す黒 */
+    background:
+        radial-gradient(70% 90% at 85% 100%, rgba(29, 185, 84, 0.35), transparent 70%),
+        radial-gradient(60% 70% at 10% 0%, rgba(29, 185, 84, 0.12), transparent 70%),
+        #000;
     overflow: hidden;
 }
 .print-photo video {
@@ -139,9 +142,9 @@ h1, h2, p { margin: 0; }
     position: absolute; inset: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 1rem; padding: 2rem; text-align: center;
-    color: var(--paper);
+    color: var(--text);
 }
-.photo-message p { max-width: 22em; font-size: 0.95rem; }
+.photo-message p { max-width: 22em; font-size: 0.95rem; color: var(--muted); }
 .photo-keyword {
     position: absolute; inset: 0;
     display: flex; align-items: center; justify-content: center;
@@ -149,14 +152,31 @@ h1, h2, p { margin: 0; }
     font-family: var(--display);
     font-size: clamp(1.8rem, 4.5vw, 3.2rem);
     line-height: 1.3;
-    color: var(--paper);
-    text-shadow: 0 2px 24px rgba(30, 28, 40, 0.5);
+    color: var(--text);
     word-break: break-word;
 }
 .photo-status {
     position: absolute; left: 12px; right: 12px; bottom: 12px;
-    background: rgba(30, 28, 40, 0.72); color: var(--paper);
+    background: rgba(0, 0, 0, 0.72); color: var(--text);
     padding: 0.5em 0.9em; border-radius: 6px; font-size: 0.85rem;
+}
+
+/* 映像の上に出す「HAPPY!! 😀」 */
+.emotion-badge {
+    position: absolute; left: 18px; top: 14px;
+    font-family: var(--display);
+    font-size: clamp(1.6rem, 4vw, 2.8rem);
+    line-height: 1.1;
+    color: var(--text);
+    -webkit-text-stroke: 1px rgba(0, 0, 0, 0.35);
+    text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), 0 0 24px rgba(0, 0, 0, 0.5);
+    letter-spacing: 0.02em;
+    transform-origin: left center;
+}
+.emotion-badge.is-pop { animation: pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes pop {
+    from { transform: scale(0.6) rotate(-6deg); opacity: 0; }
+    to   { transform: scale(1) rotate(0); opacity: 1; }
 }
 
 .print-caption {
@@ -176,7 +196,7 @@ h1, h2, p { margin: 0; }
     font-family: var(--body);
     font-size: 0.95rem;
     line-height: 1.6;
-    color: var(--graphite);
+    color: var(--muted);
     max-width: 12em;
 }
 
@@ -188,11 +208,12 @@ h1, h2, p { margin: 0; }
     gap: 0.6rem;
     align-items: center;
     font-size: var(--step--1);
-    color: var(--graphite);
+    color: var(--muted);
 }
-.bars li.is-top { color: var(--ink); font-weight: 700; }
-.bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
-.bar > span { display: block; height: 100%; width: 0; background: var(--bar-color); transition: width 0.3s ease; }
+.bars li.is-top { color: var(--text); font-weight: 700; }
+.bar { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: #727272; transition: width 0.3s ease; }
+.bars li.is-top .bar > span { background: var(--green); }
 .bar-value { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* =====================================================================
@@ -202,7 +223,7 @@ h1, h2, p { margin: 0; }
     display: flex; justify-content: space-between; align-items: center;
     padding: 1.4rem clamp(1rem, 4vw, 3rem);
 }
-.account { display: flex; gap: 1.2rem; align-items: center; font-size: 0.9rem; color: var(--graphite); }
+.account { display: flex; gap: 1.2rem; align-items: center; font-size: 0.9rem; color: var(--muted); }
 
 .stage {
     display: grid;
@@ -215,75 +236,76 @@ h1, h2, p { margin: 0; }
 }
 .result, .recent { grid-column: 1 / -1; }
 
-/* ---------- 操作パネル（カードにせず、線で区切るだけ） ---------- */
+/* ---------- 操作パネル ---------- */
 .controls { display: grid; gap: 1.4rem; padding-top: 0.4rem; }
 .controls-title { font-family: var(--display); font-size: var(--step-2); font-weight: 400; line-height: 1.3; }
 
-.tabs { display: flex; gap: 1.6rem; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; gap: 1.6rem; border-bottom: 1px solid var(--surface-2); }
 .tab {
     background: none; border: 0; padding: 0.4rem 0 0.7rem; margin-bottom: -1px;
-    font: inherit; font-weight: 700; color: var(--graphite); cursor: pointer;
+    font: inherit; font-weight: 700; color: var(--muted); cursor: pointer;
     border-bottom: 3px solid transparent;
 }
-.tab.is-active { color: var(--ink); border-bottom-color: var(--ink); }
-.panel-note { color: var(--graphite); font-size: 0.92rem; max-width: 34em; }
+.tab:hover { color: var(--text); }
+.tab.is-active { color: var(--text); border-bottom-color: var(--green); }
+.panel-note { color: var(--muted); font-size: 0.92rem; max-width: 34em; }
 .tab-panel { display: grid; gap: 1.3rem; }
 
 .field { display: grid; gap: 0.5rem; }
 .field-label { font-weight: 700; font-size: 0.9rem; }
-.field-label small { font-weight: 400; color: var(--graphite); margin-left: 0.4em; font-size: 0.85em; }
+.field-label small { font-weight: 400; color: var(--muted); margin-left: 0.4em; font-size: 0.85em; }
 input[type="text"], select {
-    font: inherit; color: var(--ink);
-    background: var(--paper);
-    border: 1.5px solid var(--line);
-    border-radius: 8px;
+    font: inherit; color: var(--text);
+    background: var(--surface);
+    border: 1.5px solid var(--surface-2);
+    border-radius: 6px;
     padding: 0.7em 0.9em;
 }
-input[type="text"]:focus, select:focus { border-color: var(--ink); outline: none; }
+input[type="text"]::placeholder { color: #727272; }
+input[type="text"]:hover, select:hover { border-color: #727272; }
+input[type="text"]:focus, select:focus { border-color: var(--text); outline: none; }
 select { padding: 0.35em 0.6em; margin-left: 0.5em; }
 
+/* チップ：Spotify の絞り込みボタンのように、選ぶと白くなる */
 .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .chip {
     font: inherit; font-size: 0.85rem;
-    background: transparent; color: var(--ink);
-    border: 1.5px solid var(--line); border-radius: 999px;
-    padding: 0.25em 0.9em; cursor: pointer;
-    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    background: var(--surface-2); color: var(--text);
+    border: 0; border-radius: 999px;
+    padding: 0.3em 0.95em; cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
 }
-.chip:hover { border-color: var(--ink); }
-.chip.is-active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.chip-mood { display: inline-flex; align-items: center; gap: 0.45em; }
-.chip-mood::before { content: ''; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--chip-color); }
-.chip-mood.is-active { background: var(--chip-color); border-color: var(--chip-color); color: var(--ink); font-weight: 700; }
-.chip-mood.is-active::before { background: var(--ink); }
+.chip:hover { background: #3E3E3E; }
+.chip.is-active { background: var(--text); color: #000; font-weight: 700; }
 
-.segmented { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 999px; padding: 4px; }
 .segmented button {
-    font: inherit; font-weight: 700; background: transparent; color: var(--ink);
-    border: 0; padding: 0.55em; cursor: pointer;
+    font: inherit; font-weight: 700; background: transparent; color: var(--muted);
+    border: 0; border-radius: 999px; padding: 0.5em; cursor: pointer;
 }
-.segmented button.is-active { background: var(--ink); color: var(--paper); }
+.segmented button:hover { color: var(--text); }
+.segmented button.is-active { background: var(--green); color: #000; }
 
 .option-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.8rem; font-size: 0.92rem; }
 .check { display: inline-flex; align-items: center; gap: 0.5em; cursor: pointer; }
-.check input { accent-color: var(--ink); width: 1.1em; height: 1.1em; }
+.check input { accent-color: var(--green); width: 1.1em; height: 1.1em; }
 
 /* ---------- 結果 ---------- */
-.result { border-top: 1px solid var(--line); padding-top: 2.5rem; }
-.result-empty p { color: var(--graphite); }
+.result { border-top: 1px solid var(--surface-2); padding-top: 2.5rem; }
+.result-empty p { color: var(--muted); }
 
 .result-loading { display: flex; align-items: center; gap: 1.5rem; }
-/* 現像中の写真：墨色から気分の色がにじみ出てくる */
+/* 現像中の写真：黒から緑がにじみ出てくる */
 .developing {
     width: 96px; aspect-ratio: 1;
-    background: var(--ink);
-    border: 8px solid var(--paper);
+    background: #000;
+    border: 8px solid var(--surface);
     box-shadow: var(--print-shadow);
     position: relative; overflow: hidden;
 }
 .developing::after {
     content: ''; position: absolute; inset: 0;
-    background: radial-gradient(circle at 30% 30%, var(--mood, #2A9D8F), transparent 70%);
+    background: radial-gradient(circle at 30% 30%, var(--green), transparent 70%);
     animation: develop 1.6s ease-in-out infinite alternate;
 }
 @keyframes develop { from { opacity: 0.1; } to { opacity: 0.9; } }
@@ -294,43 +316,44 @@ select { padding: 0.35em 0.6em; margin-left: 0.5em; }
     gap: clamp(2rem, 4vw, 4rem);
     align-items: start;
 }
-.print-cover { margin: 0; transform: rotate(-2deg); padding-bottom: 0; }
+.print-cover { margin: 0; transform: rotate(-2deg); }
 .print-cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
-.print-cover figcaption { padding: 0.9rem 0.3rem 1.1rem; font-size: 0.85rem; color: var(--graphite); }
+.print-cover figcaption { padding: 0.9rem 0.3rem 1.1rem; font-size: 0.85rem; color: var(--muted); }
 
 .liner { display: grid; gap: 1rem; min-width: 0; }
 .result-title { font-family: var(--display); font-weight: 400; font-size: var(--step-3); line-height: 1.3; word-break: break-word; }
 .result-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; }
-#player { width: 100%; height: 152px; border: 0; border-radius: 10px; background: var(--line); }
+#player { width: 100%; height: 152px; border: 0; border-radius: 12px; background: var(--surface); }
 
 /* 曲目（並び順に意味があるので番号を付ける） */
-.tracks { list-style: none; padding: 0; margin: 0; counter-reset: track; border-top: 1px solid var(--line); }
-.tracks li { counter-increment: track; border-bottom: 1px solid var(--line); }
+.tracks { list-style: none; padding: 0; margin: 0; counter-reset: track; }
+.tracks li { counter-increment: track; }
 .track {
     width: 100%; display: grid; grid-template-columns: 2.2em 44px minmax(0, 1fr); gap: 0.9rem; align-items: center;
-    background: none; border: 0; padding: 0.55rem 0.2rem; text-align: left; cursor: pointer; font: inherit; color: var(--ink);
+    background: none; border: 0; border-radius: 6px; padding: 0.45rem 0.5rem; text-align: left; cursor: pointer; font: inherit; color: var(--text);
 }
-.track::before { content: counter(track, decimal-leading-zero); color: var(--graphite); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
-.track:hover { background: rgba(30, 28, 40, 0.04); }
-.track.is-playing { background: var(--paper); }
-.track.is-playing::before { content: '▶'; color: var(--ink); }
-.track img, .track .noimg { width: 44px; height: 44px; border-radius: 3px; object-fit: cover; background: var(--line); }
+.track::before { content: counter(track); color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.9rem; text-align: right; }
+.track:hover { background: var(--surface-2); }
+.track.is-playing { background: var(--surface-2); }
+.track.is-playing::before { content: '▶'; color: var(--green); }
+.track.is-playing strong { color: var(--green); }
+.track img, .track .noimg { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; background: var(--surface-2); }
 .track-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.45; }
 .track-text strong, .track-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.track-text small { color: var(--graphite); }
+.track-text small { color: var(--muted); }
 
 /* ---------- 最近作ったプレイリスト：机に並べた写真 ---------- */
 .section-title { font-family: var(--display); font-weight: 400; font-size: var(--step-1); margin-bottom: 1.6rem; }
-.recent { border-top: 1px solid var(--line); padding-top: 2.5rem; }
+.recent { border-top: 1px solid var(--surface-2); padding-top: 2.5rem; }
 .recent-row { display: flex; flex-wrap: wrap; gap: 1.8rem; }
 .recent-item {
-    width: 160px; padding: 9px 9px 0; text-decoration: none; color: var(--ink);
+    width: 160px; padding: 9px 9px 0; text-decoration: none; color: var(--text);
     transition: transform 0.25s ease;
 }
 .recent-item:nth-child(odd) { transform: rotate(-1.8deg); }
 .recent-item:nth-child(even) { transform: rotate(1.4deg); }
 .recent-item:hover, .recent-item:focus-visible { transform: rotate(0) translateY(-4px); }
-.recent-item img, .recent-placeholder { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--ink); }
+.recent-item img, .recent-placeholder { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #000; }
 .recent-item span { display: block; padding: 0.55rem 0.1rem 0.7rem; font-size: 0.78rem; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* =====================================================================
@@ -347,8 +370,8 @@ select { padding: 0.35em 0.6em; margin-left: 0.5em; }
 }
 .hero-text { display: grid; gap: 1.6rem; justify-items: start; max-width: 40rem; position: relative; }
 .hero h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.4rem, 5vw, 4.2rem); line-height: 1.25; }
-.lead { color: var(--graphite); font-size: var(--step-1); line-height: 1.8; }
-.fineprint { color: var(--graphite); font-size: 0.85rem; }
+.lead { color: var(--muted); font-size: var(--step-1); line-height: 1.8; }
+.fineprint { color: var(--muted); font-size: 0.85rem; }
 .hero-aura {
     position: absolute;
     inset: auto;
@@ -356,7 +379,7 @@ select { padding: 0.35em 0.6em; margin-left: 0.5em; }
     width: min(64vw, 820px); aspect-ratio: 1;
     transform: translateY(-50%);
     border-radius: 50%;
-    background: var(--ink);
+    background: #000;
 }
 .hero-aura span { --v: 0.75; filter: blur(40px); }
 
@@ -377,6 +400,7 @@ select { padding: 0.35em 0.6em; margin-left: 0.5em; }
     .recent-item { width: calc(50% - 0.9rem); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .aura.is-drifting span, .developing::after { animation: none; }
-    .recent-item, .recent-item:nth-child(odd), .recent-item:nth-child(even) { transition: none; }
+    .aura.is-drifting span, .developing::after, .emotion-badge.is-pop { animation: none; }
+    .recent-item, .recent-item:nth-child(odd), .recent-item:nth-child(even), .btn { transition: none; }
+    .btn:hover:not(:disabled) { transform: none; }
 }

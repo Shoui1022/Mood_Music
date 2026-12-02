@@ -35,23 +35,22 @@ const state = {
     cameraOn: false,
 };
 
-// ---------- オーラ ----------
+// 映像の上に出す英語の表示
+const EMOTION_BADGES = {
+    happy: 'HAPPY!! 😀', sad: 'SAD… 😢', angry: 'ANGRY!! 😠', disgust: 'DISGUST… 🤢',
+    fear: 'FEAR!? 😨', surprise: 'SURPRISE!? 😲', neutral: 'NEUTRAL 😐',
+};
 
-function buildAura(container) {
-    for (const key of MOOD_KEYS) {
-        const span = document.createElement('span');
-        span.dataset.mood = key;
-        span.style.setProperty('--c', MOODS[key].color);
-        container.append(span);
-    }
-    if (!reduceMotion) container.classList.add('is-drifting');
-}
-
-// weights: { happy: 0.7, sad: 0.1, ... }（無ければ全色をうっすら）
-function paintAura(weights) {
-    for (const span of $('aura').children) {
-        const value = weights ? (weights[span.dataset.mood] ?? 0) : 0.45;
-        span.style.setProperty('--v', value.toFixed(3));
+function showBadge(mood) {
+    const badge = $('emotion-badge');
+    const text = EMOTION_BADGES[mood] ?? '';
+    if (badge.textContent === text) return;
+    badge.textContent = text;
+    badge.hidden = !text || state.tab !== 'face';
+    if (!reduceMotion) {
+        badge.classList.remove('is-pop');
+        void badge.offsetWidth;  // アニメーションをやり直すため
+        badge.classList.add('is-pop');
     }
 }
 
@@ -69,13 +68,12 @@ function currentMood() {
 
 function refreshPhoto() {
     const mood = currentMood();
-    document.documentElement.style.setProperty('--mood', MOODS[mood]?.color ?? '#2A9D8F');
-    paintAura(currentWeights());
 
     const faceTab = state.tab === 'face';
     $('video').hidden = !faceTab || !state.cameraOn;
     $('camera-placeholder').hidden = !faceTab || state.cameraOn;
     if (!faceTab) $('camera-status').hidden = true;
+    $('emotion-badge').hidden = !faceTab || !state.cameraOn || !state.faceMood;
 
     const keywordText = keywordTitle();
     $('photo-keyword').hidden = faceTab || !keywordText;
@@ -170,8 +168,7 @@ for (const [value, mood] of Object.entries(MOODS)) {
         if (state.keywordMood) setPressed(chip, true);
         refreshPhoto();
         updateCreateButton();
-    }, 'chip-mood');
-    chip.style.setProperty('--chip-color', mood.color);
+    });
     $('mood-chips').append(chip);
 }
 
@@ -194,7 +191,6 @@ function renderBars() {
         for (const [key, mood] of Object.entries(MOODS)) {
             const li = document.createElement('li');
             li.dataset.mood = key;
-            li.style.setProperty('--bar-color', mood.color);
             li.innerHTML = '<span class="bar-name"></span><span class="bar"><span></span></span><span class="bar-value">0%</span>';
             li.querySelector('.bar-name').textContent = mood.label;
             list.append(li);
@@ -263,6 +259,7 @@ function detectLoop(faceapi, video) {
             state.scores = next;
             state.faceMood = Object.entries(next).sort((a, b) => b[1] - a[1])[0][0];
             renderBars();
+            showBadge(state.faceMood);
             if (state.tab === 'face') refreshPhoto();
             updateCreateButton();
         } else {
@@ -508,7 +505,6 @@ async function loadRecent() {
     }
 }
 
-buildAura($('aura'));
 refreshPhoto();
 updateCreateButton();
 loadRecent();

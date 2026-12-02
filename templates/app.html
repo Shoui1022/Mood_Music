@@ -15,7 +15,7 @@
     <section class="print print-live" aria-label="今の気分">
         <div class="print-photo" id="photo">
             <video id="video" playsinline muted></video>
-            <div class="aura" id="aura" aria-hidden="true"></div>
+            <p class="emotion-badge" id="emotion-badge" hidden></p>
             <div class="photo-message" id="camera-placeholder">
                 <p>カメラを起動すると、表情からリアルタイムで気分を読み取ります。</p>
                 <button class="btn btn-light" id="camera-start">カメラを起動</button>
@@ -38,7 +38,7 @@
         </div>
 
         <div class="tab-panel" data-panel="face">
-            <p class="panel-note">カメラに顔を向けると、写真に気分の色が浮かびます。いい色になったところで作成してください。</p>
+            <p class="panel-note">カメラに顔を向けると、表情から読み取った気分が写真の上に表示されます。気分が決まったところで作成してください。</p>
         </div>
 
         <div class="tab-panel" data-panel="keyword" hidden>
