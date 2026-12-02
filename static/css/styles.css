@@ -67,6 +67,15 @@ h1, h2, p { margin: 0; }
 .btn-outline:hover { border-color: var(--text); }
 .btn-light { background: var(--text); color: #000; }
 .btn-large { padding: 0.9em 2em; font-size: var(--step-1); }
+.btn-small { padding: 0.4em 1em; font-size: 0.85rem; }
+/* 映像の上に重ねるボタン */
+.btn-overlay {
+    position: absolute; right: 14px; top: 14px; z-index: 2;
+    background: rgba(0, 0, 0, 0.6); color: var(--text);
+    border-color: rgba(255, 255, 255, 0.35);
+    backdrop-filter: blur(6px);
+}
+.btn-overlay:hover { background: rgba(0, 0, 0, 0.8); border-color: var(--text); }
 .btn-block { width: 100%; }
 .link { color: var(--muted); text-underline-offset: 4px; }
 .link:hover { color: var(--text); }

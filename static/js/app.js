@@ -33,6 +33,9 @@ const state = {
     lastPlaylistId: null,
     busy: false,
     cameraOn: false,
+    stream: null,        // カメラの映像
+    faceapi: null,       // 一度読み込んだ表情認識ライブラリ
+    loopTimer: null,     // 表情の判定を繰り返すタイマー
 };
 
 // 映像の上に出す英語の表示
@@ -83,7 +86,8 @@ function refreshPhoto() {
     word.textContent = mood ? MOODS[mood].label
         : faceTab ? '気分を読み取ると、ここに名前が出ます。' : '気分を選ぶと、ここに名前が出ます。';
     word.classList.toggle('is-empty', !mood);
-    $('bars').hidden = !faceTab || !state.cameraOn;
+    $('bars').hidden = !faceTab || !state.scores;
+    $('camera-stop').hidden = !faceTab || !state.cameraOn;
 }
 
 // ---------- 作成ボタンの状態 ----------
@@ -210,25 +214,33 @@ function showCameraStatus(text) {
     status.textContent = text ?? '';
 }
 
+async function loadFaceApi() {
+    if (state.faceapi) return state.faceapi;
+    const faceapi = await import(FACE_API_URL);
+    await faceapi.tf.setBackend('webgl').catch(() => faceapi.tf.setBackend('cpu'));
+    await faceapi.tf.ready();
+    await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL),
+    ]);
+    state.faceapi = faceapi;
+    return faceapi;
+}
+
 async function startCamera() {
     const button = $('camera-start');
     button.disabled = true;
     button.textContent = '準備しています…';
+    showCameraStatus(null);
 
     try {
-        const faceapi = await import(FACE_API_URL);
-        await faceapi.tf.setBackend('webgl').catch(() => faceapi.tf.setBackend('cpu'));
-        await faceapi.tf.ready();
-        await Promise.all([
-            faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-            faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL),
-        ]);
-
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+        const faceapi = await loadFaceApi();
+        state.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
         const video = $('video');
-        video.srcObject = stream;
+        video.srcObject = state.stream;
         await video.play();
         state.cameraOn = true;
+        button.disabled = false;
         refreshPhoto();
         detectLoop(faceapi, video);
     } catch (error) {
@@ -247,6 +259,7 @@ function detectLoop(faceapi, video) {
 
     const tick = async () => {
         const result = await faceapi.detectSingleFace(video, options).withFaceExpressions();
+        if (!state.cameraOn) return;  // 判定中にカメラが止められた
         if (result) {
             showCameraStatus(null);
             const next = {};
@@ -265,12 +278,31 @@ function detectLoop(faceapi, video) {
         } else {
             showCameraStatus('顔が見つかりません。カメラに顔を向けてください。');
         }
-        setTimeout(tick, DETECT_INTERVAL);
+        if (state.cameraOn) state.loopTimer = setTimeout(tick, DETECT_INTERVAL);
     };
     tick();
 }
 
+function stopCamera() {
+    state.cameraOn = false;
+    clearTimeout(state.loopTimer);
+    state.stream?.getTracks().forEach((track) => track.stop());  // カメラのランプも消える
+    state.stream = null;
+    $('video').srcObject = null;
+    showCameraStatus(null);
+    $('emotion-badge').textContent = '';
+
+    // 最後に読み取った気分は残しておき、そのまま作成できるようにする
+    $('camera-message').textContent = state.faceMood
+        ? `カメラを止めました。最後に読み取った「${MOODS[state.faceMood].label}」でプレイリストを作れます。`
+        : 'カメラを止めました。';
+    $('camera-start').textContent = 'もう一度起動';
+    refreshPhoto();
+    $('camera-start').focus();
+}
+
 $('camera-start').addEventListener('click', startCamera);
+$('camera-stop').addEventListener('click', stopCamera);
 
 // ---------- 表紙画像を作る（オーラ写真） ----------
 
