@@ -1,11 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}Spotifyへログイン | Mood Music{% endblock %}
-{% block heading %}Mood Music{% endblock %}
+{% block title %}Mood Music{% endblock %}
 {% block body %}
-<main class="button-container">
-    <div class="intro">
-        <p>カメラで表情を読み取り、今の気分に合わせた Spotify のプレイリストを作ります。</p>
-        <a href="{{ auth_url }}" class="button">Spotifyへログイン</a>
-    </div>
+<main class="hero">
+    <p class="eyebrow">MOOD MUSIC</p>
+    <h1>今の気分を、<br>そのままプレイリストに。</h1>
+    <p class="lead">カメラで表情を読み取るか、キーワードとジャンルを選ぶだけ。<br>Spotify にあなただけのプレイリストを作ります。</p>
+    {% if message %}<p class="alert">{{ message }}</p>{% endif %}
+    <a href="{{ auth_url }}" class="btn btn-primary btn-large">Spotify でログイン</a>
+    <p class="fineprint">表情の判定はブラウザの中だけで行い、顔の映像はどこにも送信しません。</p>
 </main>
 {% endblock %}

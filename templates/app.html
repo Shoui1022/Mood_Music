@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block title %}Mood Music{% endblock %}
+{% block body %}
+<header class="topbar">
+    <a class="logo" href="{{ url_for('main_page') }}">Mood Music</a>
+    <div class="account">
+        {% if display_name %}<span>{{ display_name }} さん</span>{% endif %}
+        <a href="{{ url_for('logout') }}" class="btn btn-ghost btn-small">ログアウト</a>
+    </div>
+</header>
+
+<main class="layout">
+    <!-- 左：作り方を選ぶ -->
+    <section class="panel" aria-labelledby="make-title">
+        <h2 id="make-title" class="sr-only">プレイリストの作り方</h2>
+        <div class="tabs" role="tablist">
+            <button class="tab is-active" role="tab" aria-selected="true" data-tab="face">表情で</button>
+            <button class="tab" role="tab" aria-selected="false" data-tab="keyword">キーワード・ジャンルで</button>
+        </div>
+
+        <!-- 表情で選ぶ -->
+        <div class="tab-panel" data-panel="face">
+            <div class="camera">
+                <video id="video" playsinline muted></video>
+                <div class="camera-placeholder" id="camera-placeholder">
+                    <p>カメラを起動すると、表情からリアルタイムで気分を読み取ります。</p>
+                    <button class="btn btn-primary" id="camera-start">カメラを起動</button>
+                </div>
+                <p class="camera-status" id="camera-status" hidden></p>
+            </div>
+            <div class="mood-now">
+                <span class="mood-now-label">今の気分</span>
+                <span class="mood-now-value" id="mood-now">—</span>
+            </div>
+            <ul class="bars" id="bars"></ul>
+        </div>
+
+        <!-- キーワード・ジャンルで選ぶ -->
+        <div class="tab-panel" data-panel="keyword" hidden>
+            <label class="field">
+                <span class="field-label">キーワード（任意）</span>
+                <input type="text" id="keywords" maxlength="40" placeholder="例：雨の日、ドライブ、夏">
+            </label>
+            <div class="field">
+                <span class="field-label">ジャンル（5つまで）</span>
+                <div class="chips" id="genre-chips"></div>
+            </div>
+            <div class="field">
+                <span class="field-label">気分（任意・ジャンル未選択のときに使います）</span>
+                <div class="chips" id="mood-chips"></div>
+            </div>
+        </div>
+
+        <!-- 共通の設定 -->
+        <div class="options">
+            <div class="segmented" role="radiogroup" aria-label="気分との向き合い方">
+                <button class="is-active" data-direction="match" role="radio" aria-checked="true">気分に寄り添う</button>
+                <button data-direction="lift" role="radio" aria-checked="false">気分を切り替える</button>
+            </div>
+            <div class="option-row">
+                <label>曲数
+                    <select id="count">
+                        <option value="10">10曲</option>
+                        <option value="20" selected>20曲</option>
+                        <option value="30">30曲</option>
+                    </select>
+                </label>
+                <label class="check"><input type="checkbox" id="include-top" checked> よく聴くアーティストも混ぜる</label>
+            </div>
+        </div>
+
+        <button class="btn btn-primary btn-large btn-block" id="create" disabled>プレイリストを作る</button>
+        <p class="hint" id="create-hint">カメラを起動して、顔を映してください。</p>
+    </section>
+
+    <!-- 右：結果 -->
+    <section class="panel result" id="result" aria-live="polite">
+        <div class="empty" id="result-empty">
+            <p class="empty-title">ここにプレイリストが表示されます</p>
+            <p>作ったプレイリストは、Spotify のライブラリに非公開で保存されます。</p>
+        </div>
+        <div class="loading" id="result-loading" hidden>
+            <div class="spinner"></div>
+            <p>曲を集めています…</p>
+        </div>
+        <div id="result-body" hidden>
+            <div class="result-head">
+                <img id="result-cover" alt="プレイリストの表紙">
+                <div>
+                    <p class="eyebrow" id="result-kind"></p>
+                    <h2 id="result-title"></h2>
+                    <div class="result-actions">
+                        <a class="btn btn-primary btn-small" id="result-open" target="_blank" rel="noopener">Spotify で開く</a>
+                        <button class="btn btn-ghost btn-small" id="result-play">Spotify アプリで再生</button>
+                    </div>
+                    <p class="hint" id="play-message"></p>
+                </div>
+            </div>
+            <iframe id="player" title="Spotify プレーヤー" loading="lazy"
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
+            <ol class="tracks" id="tracks"></ol>
+        </div>
+        <p class="alert" id="result-error" hidden></p>
+    </section>
+
+    <!-- 下：最近作ったプレイリスト -->
+    <section class="panel recent" aria-labelledby="recent-title">
+        <h2 id="recent-title">最近作ったプレイリスト</h2>
+        <div class="recent-grid" id="recent"></div>
+    </section>
+</main>
+
+<script id="config" type="application/json">{{ config | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}

@@ -1,32 +1,22 @@
-### playlist.py - プレイリスト関連の処理 ###
+### playlist.py - 曲の検索・プレイリストの作成・再生 ###
 #
 # Spotify の仕様変更（2026年2月、開発モードのアプリが対象）に合わせている。
-#   - プレイリスト作成：POST /me/playlists
-#   - 曲の取得・追加：/playlists/{id}/items（旧 /tracks）
-#   - 曲を取得できるのは「自分が作成した」か「共同編集している」プレイリストだけ
+#   - 検索は1回あたり最大10曲（取得開始位置は最大1000）
+#   - プレイリスト作成は POST /me/playlists、曲の追加は /playlists/{id}/items
+#   - 曲の「明るさ」などの情報はもう取得できないため、ジャンル検索で近い曲を集める
 
 import random
+from datetime import datetime
 
 import requests
-from flask import session
+
+import auth
+import moods
 
 API_BASE = 'https://api.spotify.com/v1'
-
-# 感情ごとに、曲を選ぶ元にするプレイリストの ID。
-# 自分のアカウントで作成した（または共同編集している）プレイリストを指定すること。
-# ID は Spotify でプレイリストの「共有 → リンクをコピー」で得た URL の
-# https://open.spotify.com/playlist/ の後ろの部分。
-EMOTION_PLAYLIST_IDS = {
-    'happy': '2ueDXPsvpcfjMFql9l4twB',
-    'sad': '2pcmHogp3RypsBg5yl4zby',
-    'angry': '75nNUxdK2IuoK5MSlAyOzh',
-    'disgust': '49QqGb3d1mPDPNaHSU3yg8',
-    'fear': '5cYQ5EBtbrDHJ5a6VGwhHB',
-    'surprise': '11ovVWAWps68cB7PqTQYel',
-    'neutral': '40YMoTlASqtbCqDmxMMnn9',
-}
-
-TRACKS_PER_PLAYLIST = 10
+SEARCH_LIMIT = 10          # Spotify の検索1回あたりの上限
+MAX_PER_ARTIST = 2         # 同じアーティストばかりにならないようにする
+YEAR_RANGES = ['1990-1999', '2000-2009', '2010-2019', '2020-2026']
 
 
 class SpotifyError(Exception):
@@ -34,10 +24,10 @@ class SpotifyError(Exception):
 
 
 def _headers():
-    access_token = session.get('access_token')
-    if not access_token:
+    token = auth.get_valid_token()
+    if not token:
         raise SpotifyError('ログインの有効期限が切れました。もう一度ログインしてください。')
-    return {'Authorization': f'Bearer {access_token}'}
+    return {'Authorization': f'Bearer {token}'}
 
 
 def _check(response, action, ok_codes=(200, 201)):
@@ -45,93 +35,190 @@ def _check(response, action, ok_codes=(200, 201)):
         return
     if response.status_code == 401:
         raise SpotifyError('ログインの有効期限が切れました。もう一度ログインしてください。')
+    if response.status_code == 429:
+        raise SpotifyError('Spotify への問い合わせが多すぎます。少し時間をおいてから試してください。')
     print(f"エラー: {action}に失敗しました ({response.status_code}) {response.text}")
     raise SpotifyError(f'{action}に失敗しました（Spotify からの応答コード: {response.status_code}）')
 
 
-def get_tracks_for_emotion(emotion, count=TRACKS_PER_PLAYLIST):
-    """感情に対応する元プレイリストから、曲をランダムに count 曲選ぶ"""
-    playlist_id = EMOTION_PLAYLIST_IDS.get(emotion, EMOTION_PLAYLIST_IDS['neutral'])
-    url = f'{API_BASE}/playlists/{playlist_id}/items'
-    params = {'limit': 50}
-    track_uris = []
+# ---------- 曲を集める ----------
 
-    # 1回で最大50曲までしか返ってこないので、次のページがある限り続けて取得する（最大10ページ）
-    for _ in range(10):
-        response = requests.get(url, headers=_headers(), params=params, timeout=10)
-        if response.status_code in (403, 404):
-            raise SpotifyError(
-                f'「{emotion}」用の元プレイリストから曲を取得できませんでした。'
-                '自分が作成したか共同編集しているプレイリストの ID を playlist.py に設定してください。'
-            )
-        _check(response, '曲の取得')
+def _search(query, offset=0):
+    response = requests.get(
+        f'{API_BASE}/search',
+        headers=_headers(),
+        params={'q': query, 'type': 'track', 'limit': SEARCH_LIMIT,
+                'offset': offset, 'market': 'from_token'},
+        timeout=10,
+    )
+    _check(response, '曲の検索')
+    return [t for t in response.json().get('tracks', {}).get('items', []) if t and t.get('uri')]
 
-        data = response.json()
-        for entry in data.get('items', []):
-            # 新しい仕様では 'item'、古い仕様では 'track' に曲の情報が入っている
-            track = entry.get('item') or entry.get('track')
-            uri = (track or {}).get('uri', '')
-            if uri.startswith('spotify:track:'):
-                track_uris.append(uri)
 
-        url = data.get('next')
-        params = None  # 次のページの URL には条件が含まれている
-        if not url:
+def _search_varied(query):
+    """毎回違う曲になるよう、取得開始位置をランダムにずらして検索する。
+    結果が無ければ、先頭から検索し直す。"""
+    tracks = _search(query, offset=random.choice([0, 10, 20, 30, 50, 80]))
+    return tracks or _search(query, offset=0)
+
+
+def _top_artist_names(limit=10):
+    """よく聴くアーティストの名前（取得できなければ空のリスト）"""
+    response = requests.get(f'{API_BASE}/me/top/artists', headers=_headers(),
+                            params={'limit': limit, 'time_range': 'medium_term'}, timeout=10)
+    if response.status_code != 200:
+        print(f"よく聴くアーティストを取得できませんでした ({response.status_code})")
+        return []
+    return [a['name'] for a in response.json().get('items', []) if a.get('name')]
+
+
+def build_queries(genres, keywords=''):
+    """検索に使う条件の一覧を作る。ジャンル × 年代 で幅を持たせる"""
+    keywords = (keywords or '').strip()
+    queries = []
+    for genre in genres:
+        year = random.choice(YEAR_RANGES)
+        base = f'genre:"{genre}" year:{year}'
+        queries.append(f'{keywords} {base}'.strip())
+        queries.append(f'{keywords} genre:"{genre}"'.strip())
+    if keywords:
+        queries.append(keywords)
+    return queries
+
+
+def collect_tracks(genres, keywords='', count=20, include_top=False):
+    """条件に合う曲を count 曲集める"""
+    queries = build_queries(genres, keywords)
+    random.shuffle(queries)
+
+    candidates = []
+    if include_top:
+        # よく聴くアーティストの曲を、全体の3割くらい混ぜる
+        names = _top_artist_names()
+        random.shuffle(names)
+        for name in names[:3]:
+            genre_filter = f' genre:"{random.choice(genres)}"' if genres else ''
+            found = _search(f'artist:"{name}"{genre_filter}') or _search(f'artist:"{name}"')
+            candidates += found[:max(1, count // 10)]
+
+    for query in queries:
+        if len(candidates) >= count * 3:
             break
+        candidates += _search_varied(query)
 
-    if not track_uris:
-        raise SpotifyError(f'「{emotion}」用の元プレイリストに曲が入っていません。')
+    # ジャンル名で何も見つからない場合は、ジャンル名をキーワードとして検索する
+    if not candidates:
+        for genre in genres:
+            candidates += _search(genre)
 
-    return random.sample(track_uris, min(count, len(track_uris)))
+    return _pick(candidates, count)
 
 
-def create_playlist(playlist_name, track_uris):
-    """非公開のプレイリストを作り、曲を追加する。作成したプレイリストの情報を返す"""
+def _pick(candidates, count):
+    """重複を除き、同じアーティストが続きすぎないように選ぶ"""
+    seen, per_artist, picked = set(), {}, []
+    pool = candidates[:]
+    random.shuffle(pool)
+    for track in pool:
+        artist = (track.get('artists') or [{}])[0].get('name', '')
+        if track['uri'] in seen or per_artist.get(artist, 0) >= MAX_PER_ARTIST:
+            continue
+        seen.add(track['uri'])
+        per_artist[artist] = per_artist.get(artist, 0) + 1
+        picked.append(track)
+        if len(picked) >= count:
+            break
+    # 足りなければ、同じアーティストの制限をゆるめて補う
+    for track in pool:
+        if len(picked) >= count:
+            break
+        if track['uri'] not in seen:
+            seen.add(track['uri'])
+            picked.append(track)
+    return picked
+
+
+def summarize_track(track):
+    images = track.get('album', {}).get('images') or []
+    return {
+        'name': track.get('name'),
+        'artists': ', '.join(a.get('name', '') for a in track.get('artists', [])),
+        'image': images[-1]['url'] if images else None,
+        'url': track.get('external_urls', {}).get('spotify'),
+    }
+
+
+# ---------- プレイリストを作る ----------
+
+def create_playlist(name, description, tracks, cover_base64=None):
+    """非公開のプレイリストを作り、曲と表紙を設定する"""
     headers = _headers()
 
     response = requests.post(
         f'{API_BASE}/me/playlists',
         headers=headers,
-        json={
-            'name': playlist_name,
-            'description': 'Mood Music が表情から読み取った感情をもとに作成したプレイリスト',
-            'public': False,
-        },
+        json={'name': name, 'description': description, 'public': False},
         timeout=10,
     )
     _check(response, 'プレイリストの作成')
     created = response.json()
     playlist_id = created['id']
 
-    if track_uris:
-        add_response = requests.post(
-            f'{API_BASE}/playlists/{playlist_id}/items',
-            headers=headers,
-            json={'uris': track_uris},
-            timeout=10,
-        )
-        _check(add_response, '曲の追加')
+    add_response = requests.post(
+        f'{API_BASE}/playlists/{playlist_id}/items',
+        headers=headers,
+        json={'uris': [t['uri'] for t in tracks]},
+        timeout=10,
+    )
+    _check(add_response, '曲の追加')
 
-    # 「再生」ボタンで使うため、最後に作ったプレイリストを覚えておく
-    session['playlist_id'] = playlist_id
+    cover_ok = False
+    if cover_base64:
+        # 表紙が設定できなくても、プレイリスト自体はできているのでエラーにはしない
+        cover_response = requests.put(
+            f'{API_BASE}/playlists/{playlist_id}/images',
+            headers={**headers, 'Content-Type': 'image/jpeg'},
+            data=cover_base64,
+            timeout=15,
+        )
+        cover_ok = cover_response.status_code in (200, 202)
+        if not cover_ok:
+            print(f"表紙の設定に失敗しました ({cover_response.status_code}) {cover_response.text}")
+
     return {
         'id': playlist_id,
-        'name': playlist_name,
+        'name': name,
         'url': created.get('external_urls', {}).get('spotify'),
+        'cover_ok': cover_ok,
     }
 
 
-def get_playlists():
-    """ログイン中のユーザーのプレイリスト一覧を返す"""
-    response = requests.get(
-        f'{API_BASE}/me/playlists',
-        headers=_headers(),
-        params={'limit': 50},
-        timeout=10,
-    )
-    _check(response, 'プレイリスト一覧の取得')
-    return response.json().get('items', [])
+def make_playlist_name(title):
+    now = datetime.now()
+    return f'Mood Music｜{title}｜{now.month}/{now.day} {now:%H:%M}'
 
+
+def get_recent_playlists(limit=6):
+    """このアプリで作ったプレイリスト（名前が「Mood Music｜」で始まるもの）"""
+    response = requests.get(f'{API_BASE}/me/playlists', headers=_headers(),
+                            params={'limit': 50}, timeout=10)
+    _check(response, 'プレイリスト一覧の取得')
+    result = []
+    for item in response.json().get('items', []):
+        if item and item.get('name', '').startswith('Mood Music｜'):
+            images = item.get('images') or []
+            result.append({
+                'id': item['id'],
+                'name': item['name'],
+                'url': item.get('external_urls', {}).get('spotify'),
+                'image': images[0]['url'] if images else None,
+            })
+        if len(result) >= limit:
+            break
+    return result
+
+
+# ---------- 再生 ----------
 
 def play_playlist(playlist_id):
     """開いている Spotify アプリ（端末）でプレイリストを再生する"""
@@ -141,11 +228,9 @@ def play_playlist(playlist_id):
     _check(devices_response, '再生できる端末の取得')
     devices = devices_response.json().get('devices', [])
     if not devices:
-        raise SpotifyError('再生できる端末が見つかりませんでした。パソコンかスマートフォンで Spotify アプリを開いてから、もう一度お試しください。')
+        raise SpotifyError('再生できる端末が見つかりませんでした。Spotify アプリを開いてから、もう一度お試しください。')
 
-    # 今使っている端末があればそれを、なければ最初の端末を使う
     device = next((d for d in devices if d.get('is_active')), devices[0])
-
     play_response = requests.put(
         f'{API_BASE}/me/player/play',
         headers=headers,
