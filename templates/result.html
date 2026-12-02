@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} | Mood Music{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block body %}
+<main class="content">
+    <p>{{ message }}</p>
+
+    {% if scores %}
+    <h2>読み取った感情の強さ</h2>
+    <ul class="scores">
+        {% for name, percent in scores %}
+        <li>
+            <span class="score-name">{{ name }}</span>
+            <span class="score-bar"><span style="width: {{ percent }}%"></span></span>
+            <span class="score-value">{{ percent }}%</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    <div class="actions">
+        {% if link %}<a href="{{ link }}" target="_blank" rel="noopener" class="button">{{ link_text }}</a>{% endif %}
+        {% if show_play %}<a href="{{ url_for('play') }}" class="button">このプレイリストを再生</a>{% endif %}
+        <a href="{{ url_for('menu_page') }}" class="button button-sub">メニューへ戻る</a>
+    </div>
+</main>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}メインメニュー | Mood Music{% endblock %}
+{% block heading %}メインメニュー{% endblock %}
+{% block body %}
+<nav>
+    {% if display_name %}<p class="greeting">{{ display_name }} さん、こんにちは</p>{% endif %}
+    <ul class="menu-list">
+        <li><a href="{{ url_for('emotion_playlist') }}" class="button">表情からプレイリストを作成</a></li>
+        {% if has_playlist %}
+        <li><a href="{{ url_for('play') }}" class="button">作成したプレイリストを再生</a></li>
+        {% endif %}
+        <li><a href="{{ url_for('playlists_page') }}" class="button">プレイリスト一覧を見る</a></li>
+        <li><a href="{{ url_for('logout') }}" class="button button-sub">ログアウト</a></li>
+    </ul>
+    <p class="note">「表情からプレイリストを作成」を押すと、数秒間カメラが起動します。カメラに顔を向けてください。</p>
+</nav>
+{% endblock %}

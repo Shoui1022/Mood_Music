@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Spotifyへログイン | Mood Music{% endblock %}
+{% block heading %}Mood Music{% endblock %}
+{% block body %}
+<main class="button-container">
+    <div class="intro">
+        <p>カメラで表情を読み取り、今の気分に合わせた Spotify のプレイリストを作ります。</p>
+        <a href="{{ auth_url }}" class="button">Spotifyへログイン</a>
+    </div>
+</main>
+{% endblock %}

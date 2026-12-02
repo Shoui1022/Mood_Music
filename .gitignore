@@ -1,0 +1,15 @@
+# 秘密の情報（絶対に GitHub に上げない）
+.env
+*recovery-codes*.txt
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# macOS
+.DS_Store
+
+# 整理前の古いファイル
+_to_delete/

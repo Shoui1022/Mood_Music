@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}プレイリスト一覧 | Mood Music{% endblock %}
+{% block heading %}プレイリスト一覧{% endblock %}
+{% block body %}
+<main class="content">
+    {% if playlists %}
+    <ul class="playlist-list">
+        {% for item in playlists %}
+        <li>
+            <a href="{{ item['external_urls']['spotify'] }}" target="_blank" rel="noopener">{{ item['name'] }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p>プレイリストがありません。</p>
+    {% endif %}
+    <a href="{{ url_for('menu_page') }}" class="button button-sub">メニューへ戻る</a>
+</main>
+{% endblock %}

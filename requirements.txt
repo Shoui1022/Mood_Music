@@ -1,0 +1,4 @@
+flask
+requests
+python-dotenv
+fer  # 表情認識。カメラ用の opencv-contrib-python も一緒に入る
