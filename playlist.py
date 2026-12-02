@@ -6,6 +6,7 @@
 #   - 曲の「明るさ」などの情報はもう取得できないため、ジャンル検索で近い曲を集める
 
 import random
+import time
 from datetime import datetime
 
 import requests
@@ -37,6 +38,10 @@ def _check(response, action, ok_codes=(200, 201)):
         raise SpotifyError('ログインの有効期限が切れました。もう一度ログインしてください。')
     if response.status_code == 429:
         raise SpotifyError('Spotify への問い合わせが多すぎます。少し時間をおいてから試してください。')
+    if response.status_code == 403 and 'premium' in response.text.lower():
+        raise SpotifyError('アプリの持ち主の Spotify Premium が確認できませんでした。契約直後は反映まで数時間かかることがあります。')
+    if response.status_code >= 500:
+        raise SpotifyError('Spotify 側が一時的に応答していません。少し時間をおいてから試してください。')
     print(f"エラー: {action}に失敗しました ({response.status_code}) {response.text}")
     raise SpotifyError(f'{action}に失敗しました（Spotify からの応答コード: {response.status_code}）')
 
@@ -44,13 +49,13 @@ def _check(response, action, ok_codes=(200, 201)):
 # ---------- 曲を集める ----------
 
 def _search(query, offset=0):
-    response = requests.get(
-        f'{API_BASE}/search',
-        headers=_headers(),
-        params={'q': query, 'type': 'track', 'limit': SEARCH_LIMIT,
-                'offset': offset, 'market': 'from_token'},
-        timeout=10,
-    )
+    params = {'q': query, 'type': 'track', 'limit': SEARCH_LIMIT,
+              'offset': offset, 'market': 'from_token'}
+    response = requests.get(f'{API_BASE}/search', headers=_headers(), params=params, timeout=10)
+    if response.status_code >= 500:
+        # Spotify 側の一時的な不調は、少し待って1回だけやり直す
+        time.sleep(1)
+        response = requests.get(f'{API_BASE}/search', headers=_headers(), params=params, timeout=10)
     _check(response, '曲の検索')
     return [t for t in response.json().get('tracks', {}).get('items', []) if t and t.get('uri')]
 
